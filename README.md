@@ -64,6 +64,14 @@ python3 autodl.py web clone <源uuid> [--machine-id <目标机>] [--name <新名
 2. F12 控制台运行： `copy('AUTODL_WEB_JWT=' + localStorage.token)`
 3. 粘进 `~/key/autodl.env` 新起一行
 
+## 安全
+
+- 凭证只从环境变量或 `~/key/autodl.env`（仓外）读，任何情况下不写进工作树、不打印。
+- `web status` 的实例记录里带 **SSH root 明文密码**和 `jupyter_token`，**默认打码**。
+  要看加 `--show-secrets`——加之前先确认你的终端输出不会进日志、issue，或 AI agent
+  的会话记录（这些地方一旦外泄，别人就能直接 SSH 进你的机器）。
+- 万一密码已经泄出去：在 AutoDL 面板重置实例密码即可。
+
 ## 已知边界
 
 - Pro API 开机仅有卡模式（`payload=gpu`），无卡模式仅 web 后端支持。

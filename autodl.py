@@ -151,6 +151,22 @@ def web_list(env, args):
               f"{it.get('machine_alias','') or it.get('instance_name',''):12}  {region}")
 
 
+# 实例记录里会带 SSH root 明文密码等敏感字段。默认打码——这类输出很容易被
+# 重定向进日志、贴进 issue、或落进 AI agent 的会话记录，一旦外泄别人就能登进机器。
+# 真要看用 --show-secrets（自己确认终端不被记录）。
+SECRET_FIELDS = ("root_password", "password", "proxy_password", "jupyter_token", "token")
+
+
+def _mask(rec, show):
+    if show:
+        return rec
+    out = dict(rec)
+    for k in out:
+        if k in SECRET_FIELDS and out[k]:
+            out[k] = "***已打码（--show-secrets 查看）***"
+    return out
+
+
 def web_status(env, args):
     tok = _need(env, "AUTODL_WEB_JWT", "web")
     r = _req(f"{WEB_BASE}/api/v1/instance", tok,
@@ -159,7 +175,7 @@ def web_status(env, args):
     lst = (r.get("data") or {}).get("list") or []
     for it in lst:
         if it.get("uuid") == args.uuid:
-            print(json.dumps(it, ensure_ascii=False, indent=2))
+            print(json.dumps(_mask(it, args.show_secrets), ensure_ascii=False, indent=2))
             return
     _die(f"未找到实例 {args.uuid}")
 
@@ -294,7 +310,11 @@ def build_parser():
     # web 组
     web = sub.add_parser("web", help="控制台后端(网页手动租的实例)").add_subparsers(dest="sub", required=True)
     web.add_parser("list", help="列出控制台实例").set_defaults(func=web_list)
-    x = web.add_parser("status", help="实例详情"); x.add_argument("uuid"); x.set_defaults(func=web_status)
+    x = web.add_parser("status", help="实例详情(敏感字段默认打码)")
+    x.add_argument("uuid")
+    x.add_argument("--show-secrets", action="store_true",
+                   help="显示 root 密码等敏感字段(注意别让输出进日志/会话记录)")
+    x.set_defaults(func=web_status)
     x = web.add_parser("power-on", help="开机"); x.add_argument("uuid"); x.add_argument("--no-gpu", action="store_true", help="无卡模式(只取数据)"); x.set_defaults(func=web_power_on)
     x = web.add_parser("power-off", help="关机"); x.add_argument("uuid"); x.set_defaults(func=web_power_off)
     x = web.add_parser("machines", help="搜索可租主机(克隆选机)")
